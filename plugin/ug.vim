@@ -1,5 +1,8 @@
+" Create an autocommand group. This is a namespace to avoid collisions with
+" other plugins
 augroup ug.plugin
-  autocmd!
+  " This clears the autogroup so we can load this file again without creating duplicate commands
+  autocmd!   
   autocmd FileType gitconfig setlocal commentstring=#\ %s
   " For the ":G log" buffer opened by the "UL" mapping.
   autocmd FileType git if get(b:, 'fugitive_type') ==# 'temp'

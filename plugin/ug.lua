@@ -11,7 +11,7 @@ vim.keymap.set('n', 'Ux', function()
       vim.api.nvim_echo({ { ('ug: %s'):format(rv) } }, false, { err = not ok })
     end
   else
-    if not pcall(vim.cmd, '.GBrowse') then
+    if not pcall(vim.api.nvim_cmd, { cmd = 'GBrowse', range = { vim.fn.line('.') } }, {}) then
       vim.api.nvim_feedkeys(':.GBrowse @', 'n', false)
     end
   end
