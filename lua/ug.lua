@@ -1,5 +1,67 @@
 local M = {}
 
+-- Use treesitter to get the function we are in, if any
+local function get_current_function_name()
+  local node = vim.treesitter.get_node()
+  if not node then
+    return nil
+  end
+
+  local function_node_types = {
+    function_definition = true,
+    function_declaration = true,
+    method_definition = true,
+    method_declaration = true,
+    local_function = true,
+    function_item = true,
+  }
+
+  while node do
+    if function_node_types[node:type()] then
+      break
+    end
+    node = node:parent()
+  end
+
+  if not node then
+    return nil
+  end
+
+  -- Attempt to get the name node using multiple API variations for compatibility
+  local name_node = nil
+
+  -- 1. Try node:field("name")[1] (Standard in newer Neovim Lua API)
+  if pcall(function()
+    local fields = node:field("name")
+    if fields and #fields > 0 then
+      name_node = fields[1]
+    end
+  end) and name_node then
+    -- Found name node
+  -- 2. Try node:child_by_field_name("name") (Available in some versions/C API wrappers)
+  elseif pcall(function()
+    name_node = node:child_by_field_name("name")
+  end) and name_node then
+    -- Found name node
+  -- 3. Fallback: Iterate children and match the field name manually
+  else
+    pcall(function()
+      for child, field_name in node:iter_children() do
+        if field_name == "name" then
+          name_node = child
+          break
+        end
+      end
+    end)
+  end
+
+  if name_node then
+    return vim.treesitter.get_node_text(name_node, 0)
+  end
+
+  return nil
+end
+
 function M.ctrl_g()
   local msg = {}
   local fn = vim.fn
@@ -26,12 +88,11 @@ function M.ctrl_g()
   table.insert(msg, { ('ses: %s\n'):format(#vim.v.this_session > 0 and fn.fnamemodify(vim.v.this_session, ':~') or '?') })
   -- Show process id.
   table.insert(msg, { ('PID: %s\n'):format(fn.getpid()) })
-  -- Show current context.
-  -- https://git.savannah.gnu.org/cgit/diffutils.git/tree/src/diff.c?id=eaa2a24#n464
-  table.insert(msg, {
-    fn.getline(fn.search('\\v^[[:alpha:]$_]', 'bn', 1, 100)),
-    'Identifier',
-  })
+  -- Show current function if any.
+  local in_function = get_current_function_name()
+  if in_function ~= nil then
+    table.insert(msg, { in_function, 'Identifier' })
+  end
   vim.api.nvim_echo(msg, false, {})
 end
 
